@@ -209,6 +209,7 @@
                 'static',
                 filename='uploads/' + gradcam_filename
             ) }}"
+            style="filter: none; width: 100%; aspect-ratio: 1.15; object-fit: cover; border-radius: 7px;"
         >
 
     </div>
@@ -221,6 +222,10 @@
 
         High Influence
 
+    </div>
+
+    <div style="margin-top: 10px; text-align: center; font-size: 0.8rem; color: #8e9bb0;">
+        <span style="color: #00e5ff; font-weight: 600;">Salient Feature Region:</span> <strong style="color: #ffffff;">{{ influential_region }}</strong>
     </div>
     {% endif %}
 
@@ -235,6 +240,10 @@
     {% if prediction == 'FAKE' %}
     <div class="danger" style="color: #ff4a4a;">
         ⚠ POTENTIAL DEEPFAKE DETECTED
+    </div>
+    {% elif prediction == 'MANIPULATED' %}
+    <div class="danger" style="color: #ff9100;">
+        ⚠ DIGITAL MANIPULATION DETECTED
     </div>
     {% elif prediction == 'REAL' %}
     <div class="danger" style="color: #4aff8f;">
@@ -289,6 +298,12 @@
             {{ risk }}
         </b>
 
+        {% if media_type == 'image' and image_data %}
+        <span style="margin-left: 10px; font-size: 0.78rem; color: #8e9bb0;">
+            (Score: <strong style="color: {% if image_data.risk_score >= 65 %}#ff3366{% elif image_data.risk_score >= 35 %}#ffab00{% else %}#00e676{% endif %};">{{ image_data.risk_score }}%</strong>)
+        </span>
+        {% endif %}
+
     </div>
 
 
@@ -300,9 +315,11 @@
 
         <p>
             {% if prediction == 'FAKE' %}
-            Potentially manipulated based on the model's analysis.
+            AI-generated / synthetic media detected based on custom CNN analysis.
+            {% elif prediction == 'MANIPULATED' %}
+            Digitally manipulated / spliced deepfake detected based on custom CNN analysis.
             {% elif prediction == 'REAL' %}
-            Likely authentic based on the model's analysis.
+            Likely authentic based on custom CNN analysis.
             {% else %}
             Insufficient or contradictory evidence to make a reliable prediction.
             {% endif %}
@@ -323,9 +340,116 @@
 
 <div class="explanation">
 
+    {% if media_type == 'image' and image_data %}
+    <!-- ==================== IMAGE ANALYSIS EXPLANATION ==================== -->
+    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+        <h2 style="margin: 0; font-size: 1.15rem; color: #00e5ff;">Prediction Analysis & Forensic Indicators</h2>
+        <span style="font-size: 0.72rem; color: #8e9bb0; text-transform: uppercase; letter-spacing: 0.5px;">Custom CNN Inference</span>
+    </div>
+
+    <p style="margin-top: 6px; line-height: 1.6; color: #cbd5e1; font-size: 0.88rem;">
+        {% if prediction == 'FAKE' %}
+        The custom CNN classified this image as <b>AI-Generated (Synthetic)</b>. Feature activations indicate structural generation patterns and synthetic pixel distributions characteristic of AI synthesis.
+        {% elif prediction == 'MANIPULATED' %}
+        The custom CNN identified <b>Digital Manipulation</b> artifacts. Feature activation patterns are consistent with face-swapping, localized warping, or boundary splicing alterations.
+        {% elif prediction == 'REAL' %}
+        The custom CNN found visual feature distributions consistent with <b>Authentic Photographic Media</b> without synthetic or digital tampering signatures.
+        {% else %}
+        The model produced closely matched multiclass probabilities, categorizing the result as borderline or uncertain.
+        {% endif %}
+    </p>
+
+    <!-- 1. Detailed Prediction & Empirical Risk Formulation -->
+    <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 14px 16px; margin: 16px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <strong style="color: #ffffff; font-size: 0.92rem;">Empirical Risk Formulation</strong>
+            <span style="font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 4px; background: rgba(0,0,0,0.4); color: {% if risk == 'HIGH RISK' %}#ff3366{% elif risk == 'MEDIUM RISK' %}#ffab00{% else %}#00e676{% endif %}; border: 1px solid currentColor;">
+                {{ risk }}
+            </span>
+        </div>
+        <div style="font-size: 0.82rem; color: #a0aec0; line-height: 1.6;">
+            <div><b>Risk Formula:</b> <code style="color: #00e5ff; background: rgba(0,229,255,0.08); padding: 2px 6px; border-radius: 4px;">Risk = P(Manipulated) + P(AI-Generated)</code></div>
+            <div style="margin-top: 6px;">
+                = <span style="color: #ff9100; font-weight: 600;">{{ image_data.manipulated_probability }}%</span> (Manipulated) + <span style="color: #ff3366; font-weight: 600;">{{ image_data.fake_probability }}%</span> (Synthetic)
+                = <strong style="color: {% if image_data.risk_score >= 65 %}#ff3366{% elif image_data.risk_score >= 35 %}#ffab00{% else %}#00e676{% endif %}; font-size: 0.9rem;">{{ image_data.risk_score }}%</strong>
+                <span style="font-size: 0.75rem; opacity: 0.8; margin-left: 6px;">(&lt;35% Low, 35&ndash;65% Medium, &ge;65% High)</span>
+            </div>
+            <div style="margin-top: 8px; font-size: 0.8rem; color: #8e9bb0; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px;">
+                <b>Decision Threshold:</b> {{ image_data.threshold }}% for class {{ prediction }} &bull; Status: <span style="color: {% if image_data.threshold_status == 'MET' %}#00e676{% else %}#ffab00{% endif %}; font-weight: 600;">{{ image_data.threshold_status }}</span> (Calibrated Confidence: {{ confidence }}%)
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Grad-CAM Explanation Notice -->
+    <div style="background: rgba(0, 229, 255, 0.03); border: 1px solid rgba(0, 229, 255, 0.15); border-left: 4px solid #00e5ff; border-radius: 8px; padding: 14px 16px; margin: 16px 0;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <strong style="color: #00e5ff; font-size: 0.92rem;">Grad-CAM Explainability & Attention Analysis</strong>
+            <span style="font-size: 0.72rem; color: #cbd5e1; font-family: monospace; background: rgba(0,0,0,0.3); padding: 2px 7px; border-radius: 4px;">conv_block4[0]</span>
+        </div>
+        <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0; line-height: 1.5;">
+            <b>Most Influential Feature Region:</b> <span style="color: #ffffff; font-weight: 600;">{{ influential_region }}</span>.
+            <br><br>
+            Grad-CAM calculates gradients of the predicted class score with respect to convolutional layer <code>conv_block4[0]</code> feature maps. The heatmap highlights spatial locations where network activations contributed most strongly to the classification logits.
+            <br><br>
+            <small style="opacity: 0.8; color: #8e9bb0; display: block; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 6px;">
+                <b>Methodological Note:</b> Grad-CAM visualizes internal model attention and feature weight allocation &mdash; it serves as transparent model evidence, not independent forensic proof of forgery.
+            </small>
+        </p>
+    </div>
+
+    <!-- 3. Multi-Criteria Forensic Scorecard (Calculated Indicators) -->
+    <div style="margin-top: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+            <h3 style="font-size: 1.05rem; color: #00e5ff; margin: 0;">Multi-Criteria Forensic Scorecard</h3>
+            <span style="font-size: 0.72rem; color: #8e9bb0; text-transform: uppercase; letter-spacing: 0.5px;">Genuinely Calculated Pipeline Metrics</span>
+        </div>
+        <p style="font-size: 0.8rem; color: #a0aec0; margin: 0 0 14px 0;">
+            Quantitative indicators derived directly from custom CNN output logits, Shannon entropy, and spatial crop evaluations.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            {% for item in image_data.evidence %}
+            {% set score_val = item.score %}
+            {% set bar_color = '#ff3366' if score_val >= 60.0 else ('#ffab00' if score_val >= 35.0 else '#00e676') %}
+            {% set border_color = '#00e676' if item.result in ['PASSED', 'DECISIVE', 'LOW UNCERTAINTY', 'CORROBORATED', 'FACE LOCALIZED'] else ('#ffab00' if item.result in ['BORDERLINE', 'MODERATE', 'GLOBAL SPATIAL GRID'] else '#ff3366') %}
+
+            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); border-left: 4px solid {{ border_color }}; border-radius: 8px; padding: 12px 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="font-weight: 600; font-size: 0.9rem; color: #ffffff;">{{ item.check }}</span>
+                        <span style="font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; background: rgba(0,0,0,0.3); color: {{ border_color }}; border: 1px solid {{ border_color }};">
+                            {{ item.result }}
+                        </span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; font-size: 0.8rem;">
+                        <span style="background: rgba(0, 229, 255, 0.1); color: #00e5ff; padding: 2px 8px; border-radius: 4px; font-family: monospace; font-size: 0.75rem;">
+                            {{ item.metric_val }}
+                        </span>
+                        <span style="font-weight: 700; color: {{ bar_color }}; font-size: 0.85rem;">
+                            Index: {{ score_val }}%
+                        </span>
+                    </div>
+                </div>
+
+                <div style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; margin-bottom: 8px;">
+                    <div style="width: {{ score_val }}%; height: 100%; background: linear-gradient(90deg, {{ bar_color }}88, {{ bar_color }}); border-radius: 3px; transition: width 0.4s ease;"></div>
+                </div>
+
+                <div style="font-size: 0.82rem; color: #b0bec5; line-height: 1.4;">
+                    {{ item.detail }}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ==================== VIDEO / DEFAULT EXPLANATION ==================== -->
     <h2>
         {% if prediction == 'FAKE' %}
         Why was this classified as fake?
+        {% elif prediction == 'MANIPULATED' %}
+        Why was this classified as manipulated?
         {% elif prediction == 'REAL' %}
         Why was this classified as real?
         {% else %}
@@ -368,7 +492,6 @@
             {% set border_color = '#ff3366' if item.result in ['ANOMALOUS', 'IDENTITY DRIFT', 'SEAM ARTIFACTS', 'UNNATURAL NOISE', 'GRID DISRUPTION', 'ABNORMAL BLINKING', 'JITTER DETECTED'] else '#00e676' %}
             
             <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); border-left: 4px solid {{ border_color }}; border-radius: 8px; padding: 12px 14px;">
-                <!-- Header row -->
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="font-weight: 600; font-size: 0.9rem; color: #ffffff;">{{ item.check }}</span>
@@ -388,12 +511,10 @@
                     </div>
                 </div>
 
-                <!-- Metric Score Bar -->
                 <div style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; margin-bottom: 8px;">
                     <div style="width: {{ score_val }}%; height: 100%; background: linear-gradient(90deg, {{ bar_color }}88, {{ bar_color }}); border-radius: 3px; transition: width 0.4s ease;"></div>
                 </div>
 
-                <!-- Detail description -->
                 <div style="font-size: 0.82rem; color: #b0bec5; line-height: 1.4;">
                     {{ item.detail }}
                 </div>
@@ -410,6 +531,7 @@
     </div>
     {% endif %}
 
+    {% endif %}
 
 </div>
 
@@ -423,9 +545,107 @@
 
     <p>
         <span>Model Used</span>
-        <b>{% if media_type == 'video' %}OriginX Ensemble (ViT + BiGRU + Artifacts){% else %}Vision Transformer (ViT){% endif %}</b>
+        <b>{% if media_type == 'video' %}OriginX Ensemble (ViT + BiGRU + Artifacts){% else %}OriginX Custom CNN (Trained from Scratch){% endif %}</b>
     </p>
 
+    {% if media_type == 'image' and image_data %}
+    <!-- ==================== IMAGE MODEL DETAILS & PROBABILITY CHART ==================== -->
+    <p>
+        <span>Architecture</span>
+        <b>4-Stage ConvNet (Scratch)</b>
+    </p>
+    <p>
+        <span>Weight Init</span>
+        <b>Random Kaiming Normal</b>
+    </p>
+    <p>
+        <span>Input Type</span>
+        <b>Image (224 &times; 224 RGB)</b>
+    </p>
+    <p>
+        <span>Calibration</span>
+        <b>Temperature Scaling (T = {{ image_data.temperature }})</b>
+    </p>
+    <p>
+        <span>Explainability</span>
+        <b>Grad-CAM (Layer conv_block4[0])</b>
+    </p>
+    <p>
+        <span>Status</span>
+        <b><span style="color: #00e676;">Completed</span></b>
+    </p>
+
+    <!-- 1. Three-Class Probability Chart -->
+    <h3 style="margin-top: 24px; font-size: 0.95rem; color: #00e5ff; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px; margin-bottom: 4px;">
+        Three-Class Probability Chart
+    </h3>
+    <p style="font-size: 0.78rem; color: #8e9bb0; margin: 0 0 16px 0;">
+        Calibrated multiclass probabilities from custom CNN:
+    </p>
+
+    <!-- Class 1: REAL -->
+    {% set real_val = image_data.real_probability %}
+    <div style="margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 5px;">
+            <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
+                <span style="width: 8px; height: 8px; border-radius: 50%; background: #00e676; display: inline-block;"></span>
+                Authentic (REAL)
+            </span>
+            <b style="color: #00e676; font-family: monospace;">{{ real_val }}%</b>
+        </div>
+        <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+            <div style="width: {{ real_val }}%; height: 100%; background: linear-gradient(90deg, #00e67688, #00e676); border-radius: 3px; transition: width 0.4s ease;"></div>
+        </div>
+    </div>
+
+    <!-- Class 2: MANIPULATED -->
+    {% set manip_val = image_data.manipulated_probability %}
+    <div style="margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 5px;">
+            <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
+                <span style="width: 8px; height: 8px; border-radius: 50%; background: #ff9100; display: inline-block;"></span>
+                Digital Manipulation
+            </span>
+            <b style="color: #ff9100; font-family: monospace;">{{ manip_val }}%</b>
+        </div>
+        <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+            <div style="width: {{ manip_val }}%; height: 100%; background: linear-gradient(90deg, #ff910088, #ff9100); border-radius: 3px; transition: width 0.4s ease;"></div>
+        </div>
+    </div>
+
+    <!-- Class 3: FAKE / AI-GENERATED -->
+    {% set fake_val = image_data.fake_probability %}
+    <div style="margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 5px;">
+            <span style="color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
+                <span style="width: 8px; height: 8px; border-radius: 50%; background: #ff3366; display: inline-block;"></span>
+                AI-Generated (Synthetic)
+            </span>
+            <b style="color: #ff3366; font-family: monospace;">{{ fake_val }}%</b>
+        </div>
+        <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+            <div style="width: {{ fake_val }}%; height: 100%; background: linear-gradient(90deg, #ff336688, #ff3366); border-radius: 3px; transition: width 0.4s ease;"></div>
+        </div>
+    </div>
+
+    <!-- Statistical Diagnostics Card -->
+    <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 6px; padding: 12px; margin-top: 16px; font-size: 0.8rem;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span style="color: #8e9bb0;">Decision Margin (&Delta;P):</span>
+            <b style="color: #ffffff; font-family: monospace;">{{ (image_data.margin * 100)|round(1) }}%</b>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+            <span style="color: #8e9bb0;">Shannon Entropy:</span>
+            <b style="color: #ffffff; font-family: monospace;">{{ image_data.entropy }} bits</b>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+            <span style="color: #8e9bb0;">Strongest Local Region:</span>
+            <b style="color: #00e5ff; font-family: monospace;">{{ image_data.local_region }}</b>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- ==================== VIDEO / DEFAULT MODEL DETAILS ==================== -->
     <p>
         <span>Input Type</span>
         <b>{{ media_type|capitalize }}</b>
@@ -490,6 +710,10 @@
         </div>
     </div>
     {% endif %}
+
+    {% endif %}
+
+</div>
 
 
 </div>

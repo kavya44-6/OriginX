@@ -1,0 +1,18 @@
+{
+    "method": "temperature_scaling",
+    "temperature": 0.8848187327384949,
+    "calibration_dataset": "validation",
+    "validation_samples": 950,
+    "metrics_before": {
+        "nll": 0.42199864983558655,
+        "ece": 0.09210976117535641,
+        "brier_score": 0.2614099682741685,
+        "accuracy": 0.8231578947368421
+    },
+    "metrics_after": {
+        "nll": 0.41451090574264526,
+        "ece": 0.10286393084024129,
+        "brier_score": 0.25792366625247826,
+        "accuracy": 0.8231578947368421
+    }
+}

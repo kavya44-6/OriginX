@@ -50,32 +50,11 @@ def main():
         # Test Prediction
         try:
             result = detector.predict(image_path)
-            global_real = result["global_real_probability"]
-            global_fake = result["global_fake_probability"]
-            local_real = result["local_real_probability"]
-            local_fake = result["local_fake_probability"]
+            prediction = result["prediction"]
+            confidence = result["confidence"]
+            risk = result["risk"]
             local_region = result["local_strongest_region"]
-
-            if global_fake >= 80 or (global_fake >= 60 and local_fake >= 80):
-                prediction = "FAKE"
-                risk = "HIGH RISK"
-                confidence = max(global_fake, local_fake)
-            elif global_fake >= 60 and local_fake < 60:
-                prediction = "FAKE"
-                risk = "MEDIUM RISK"
-                confidence = global_fake
-            elif global_real >= 80 and local_fake < 60:
-                prediction = "REAL"
-                risk = "LOW RISK"
-                confidence = global_real
-            elif global_real >= 60 and local_fake < 40:
-                prediction = "REAL"
-                risk = "LOW RISK"
-                confidence = global_real
-            else:
-                prediction = "UNCERTAIN"
-                risk = "UNCERTAIN"
-                confidence = max(global_real, global_fake)
+            probs = result.get("class_probabilities", {})
 
             # Test Grad-CAM
             try:
@@ -86,18 +65,15 @@ def main():
                 influential_region = "None"
 
             print("\n" + "=" * 40)
-            print("ORIGINX IMAGE ANALYSIS")
+            print("ORIGINX CUSTOM CNN IMAGE ANALYSIS")
             print("=" * 40)
-            print(f"Global REAL:\n{global_real:.2f}%")
-            print(f"Global FAKE:\n{global_fake:.2f}%\n")
-            print(f"Strongest Local Crop:\n{local_region}")
-            print(f"Local REAL:\n{local_real:.2f}%")
-            print(f"Local FAKE:\n{local_fake:.2f}%\n")
-            print(f"Final Prediction:\n{prediction}")
-            print(f"Final Confidence:\n{confidence:.2f}%")
-            print(f"Risk Level:\n{risk}\n")
-            print(f"Most Influential Region:\n{influential_region}\n")
-            print(f"Grad-CAM:\n{gradcam_status}")
+            print(f"Probabilities: {probs}")
+            print(f"Strongest Local Crop: {local_region}")
+            print(f"Final Prediction: {prediction}")
+            print(f"Final Confidence: {confidence:.2f}%")
+            print(f"Risk Level: {risk}")
+            print(f"Most Influential Region: {influential_region}")
+            print(f"Grad-CAM: {gradcam_status}")
             print("=" * 40 + "\n")
 
         except Exception as e:

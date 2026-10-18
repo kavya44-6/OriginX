@@ -1,0 +1,17 @@
+warning: in the working copy of 'models/deepfake_detector.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'models/xai_explainer.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'requirements.txt', LF will be replaced by CRLF the next time Git touches it
+ app.py                                             | 108 [32m+++[m[31m--[m
+ .../__pycache__/deepfake_detector.cpython-313.pyc  | Bin [31m5300[m -> [32m16134[m bytes
+ models/__pycache__/xai_explainer.cpython-313.pyc   | Bin [31m7112[m -> [32m10273[m bytes
+ models/deepfake_detector.py                        | 437 [32m+++++++++++++[m[31m--------[m
+ models/xai_explainer.py                            | 343 [32m++++++[m[31m----------[m
+ requirements.txt                                   |   3 [32m+[m[31m-[m
+ static/uploads/gradcam_compressed_mock.jpg         | Bin [31m1655[m -> [32m9441[m bytes
+ static/uploads/gradcam_fake_mock.jpg               | Bin [31m4726[m -> [32m18581[m bytes
+ static/uploads/gradcam_gopsssssssss.jpeg           | Bin [31m15387[m -> [32m110184[m bytes
+ static/uploads/gradcam_large_mock.png              | Bin [31m6365[m -> [32m193243[m bytes
+ static/uploads/gradcam_real_mock.jpg               | Bin [31m1655[m -> [32m7174[m bytes
+ templates/result.html                              | 236 [32m++++++++++[m[31m-[m
+ test_pipeline.py                                   |  48 [32m+[m[31m--[m
+ 13 files changed, 718 insertions(+), 457 deletions(-)

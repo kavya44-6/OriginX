@@ -1,0 +1,17 @@
+{
+    "class_to_idx": {
+        "fake": 0,
+        "manipulated": 1,
+        "real": 2
+    },
+    "idx_to_class": {
+        "0": "fake",
+        "1": "manipulated",
+        "2": "real"
+    },
+    "classes": [
+        "fake",
+        "manipulated",
+        "real"
+    ]
+}

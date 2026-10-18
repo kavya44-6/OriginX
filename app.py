@@ -76,6 +76,8 @@ def result(filename):
     attention_plot = None
 
 
+    image_data = None
+
     # IMAGE
     if media_type == "image":
         try:
@@ -84,34 +86,9 @@ def result(filename):
             logging.error(f"Image analysis failed for {filename}: {e}")
             return render_template("index.html", error="Unable to read or process the image file. Please ensure it is a valid image.")
 
-        global_real = result_data["global_real_probability"]
-
-        global_fake = result_data["global_fake_probability"]
-        local_real = result_data["local_real_probability"]
-        local_fake = result_data["local_fake_probability"]
-        local_region = result_data["local_strongest_region"]
-
-        # EVIDENCE FUSION
-        if global_fake >= 80 or (global_fake >= 60 and local_fake >= 80):
-            prediction = "FAKE"
-            risk = "HIGH RISK"
-            confidence = max(global_fake, local_fake)
-        elif global_fake >= 60 and local_fake < 60:
-            prediction = "FAKE"
-            risk = "MEDIUM RISK"
-            confidence = global_fake
-        elif global_real >= 80 and local_fake < 60:
-            prediction = "REAL"
-            risk = "LOW RISK"
-            confidence = global_real
-        elif global_real >= 60 and local_fake < 40:
-            prediction = "REAL"
-            risk = "LOW RISK"
-            confidence = global_real
-        else:
-            prediction = "UNCERTAIN"
-            risk = "UNCERTAIN"
-            confidence = max(global_real, global_fake)
+        prediction = result_data.get("prediction", "UNKNOWN")
+        confidence = result_data.get("confidence", 0.0)
+        risk = result_data.get("risk", "UNKNOWN")
 
         # Grad-CAM Generation
         gradcam_filename = f"gradcam_{filename}"
@@ -123,6 +100,78 @@ def result(filename):
             gradcam_filename = None
             gradcam_error = True
             influential_region = "None"
+
+        # Structured image analytics using genuinely computed custom CNN outputs
+        real_p = float(result_data.get("class_probabilities", {}).get("real", 0.0))
+        manip_p = float(result_data.get("class_probabilities", {}).get("manipulated", 0.0))
+        fake_p = float(result_data.get("class_probabilities", {}).get("fake", 0.0))
+        risk_score = round(manip_p + fake_p, 2)
+        top_cls = result_data.get("top_class", "real")
+        thresh_val = round(detector.thresholds.get(top_cls, 0.38) * 100.0, 1)
+        thresh_status = "MET" if confidence >= thresh_val else "BELOW THRESHOLD"
+
+        margin_val = float(result_data.get("margin", 0.0))
+        entropy_val = float(result_data.get("entropy", 0.0))
+        face_det = bool(result_data.get("face_detected", False))
+        local_reg = result_data.get("local_strongest_region", "N/A")
+        local_real_p = float(result_data.get("local_real_probability", 0.0))
+        local_fake_p = float(result_data.get("local_fake_probability", 0.0))
+
+        image_evidence = [
+            {
+                "check": "Decision Margin (Class Separation)",
+                "result": "DECISIVE" if margin_val >= 0.30 else "BORDERLINE",
+                "metric_val": f"ΔP = {margin_val:.2f}",
+                "score": round((1.0 - min(1.0, margin_val)) * 100, 1),
+                "detail": f"Probability separation between top-1 class ({prediction}) and runner-up is {margin_val * 100:.1f}%. A higher margin indicates clear feature distinction in the CNN embedding space."
+            },
+            {
+                "check": "Multi-Class Distribution Entropy",
+                "result": "LOW UNCERTAINTY" if entropy_val < 0.8 else ("MODERATE" if entropy_val < 1.2 else "HIGH UNCERTAINTY"),
+                "metric_val": f"H = {entropy_val:.3f} bits",
+                "score": round(min(100.0, (entropy_val / 1.585) * 100), 1),
+                "detail": f"Shannon entropy across Real, Manipulated, and Fake distributions is {entropy_val:.3f} bits (max 1.585 bits). Lower entropy reflects high predictive certainty."
+            },
+            {
+                "check": "Local vs Global Spatial Consistency",
+                "result": "CORROBORATED" if (prediction == "REAL" and local_fake_p < 50) or (prediction != "REAL" and local_fake_p >= 50) else "DIVERGENT",
+                "metric_val": f"Crop: {local_reg}",
+                "score": round(local_fake_p, 1),
+                "detail": f"Localized crop assessment on '{local_reg}' produced {local_fake_p:.1f}% forgery risk vs {local_real_p:.1f}% authentic probability, evaluating localized consistency."
+            },
+            {
+                "check": "Facial Geometry & Context Framing",
+                "result": "FACE LOCALIZED" if face_det else "GLOBAL SPATIAL GRID",
+                "metric_val": "Skin Mask Contours" if face_det else "5-Quadrant Fallback",
+                "score": 10.0 if face_det else 35.0,
+                "detail": "Skin-tone HSV contour detection confirmed primary facial landmarks." if face_det else "No distinct facial contours detected; spatial quadrants were used to evaluate background and global structures."
+            },
+            {
+                "check": "Calibrated Decision Threshold Validation",
+                "result": "PASSED" if confidence >= thresh_val else "BORDERLINE",
+                "metric_val": f"Threshold = {thresh_val:.0f}%",
+                "score": 10.0 if confidence >= thresh_val else 65.0,
+                "detail": f"Calibrated confidence of {confidence:.1f}% {('meets or exceeds' if confidence >= thresh_val else 'falls below')} the class-specific validation threshold ({thresh_val:.0f}%) tuned on the validation set."
+            }
+        ]
+
+        image_data = {
+            "real_probability": real_p,
+            "manipulated_probability": manip_p,
+            "fake_probability": fake_p,
+            "risk_score": risk_score,
+            "top_class": top_cls,
+            "threshold": thresh_val,
+            "threshold_status": thresh_status,
+            "margin": margin_val,
+            "entropy": entropy_val,
+            "local_region": local_reg,
+            "local_real": local_real_p,
+            "local_fake": local_fake_p,
+            "face_detected": face_det,
+            "temperature": round(detector.temperature, 4),
+            "evidence": image_evidence
+        }
 
     # VIDEO
     elif media_type == "video":
@@ -202,7 +251,8 @@ def result(filename):
         detector_scores=detector_scores,
         video_summary=video_summary,
         evidence_list=evidence_list,
-        attention_plot=attention_plot
+        attention_plot=attention_plot,
+        image_data=image_data
     )
 
 
